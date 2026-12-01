@@ -20,6 +20,13 @@ const jsonTemplate = require("../templates/package-json-template");
 const DEBUG = "_DEBUG";
 const FORBIDDEN_CALLS = ["fetch", "eval", "XMLHttpRequest"];
 
+const isFilenamePart = (value) =>
+	typeof value === "string" &&
+	value.length > 0 &&
+	!/[\\/:*?"<>|\p{Cc}]/u.test(value);
+const RESERVED_WINDOWS_STEM =
+	/^(?:CON|PRN|AUX|NUL|(?:COM|LPT)[1-9\u00b9\u00b2\u00b3]) *(?:\.|$)/i;
+
 const base64Img = (filepath) => {
 	let imageAsBase64 = fs.readFileSync(filepath, "base64"),
 		defaultExt = "png",
@@ -420,6 +427,20 @@ class PowerBICustomVisualsWebpackPlugin {
 		const dropPath = this.options.packageOutPath;
 		const resourcePath = path.join(dropPath, "resources");
 		const prodConfig = cloneDeepFunc(config);
+
+		if (
+			(this.options.generateResources || this.options.generatePbiviz) &&
+			(!isFilenamePart(prodConfig.visual.guid) ||
+				RESERVED_WINDOWS_STEM.test(prodConfig.visual.guid))
+		) {
+			throw new Error("Visual GUID must be a non-empty filename component.");
+		}
+		if (
+			this.options.generatePbiviz &&
+			!isFilenamePart(prodConfig.visual.version)
+		) {
+			throw new Error("Visual version must be a non-empty filename component.");
+		}
 
 		prodConfig.visual.guid = `${config.visual.guid}`; // prod version of visual should not contaings _DEBUG postfix
 		prodConfig.visual.gitHubUrl = prodConfig.visual.gitHubUrl || "";
